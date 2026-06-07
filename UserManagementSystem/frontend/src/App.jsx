@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import ConfirmDialog from './components/ConfirmDialog'
 import Navbar from './components/Navbar'
+import Pagination from './components/Pagination'
 import SearchBar from './components/SearchBar'
+import SortControls from './components/SortControls'
 import StatsBar from './components/StatsBar'
 import Toast from './components/Toast'
 import UserDetail from './components/UserDetail'
@@ -14,15 +16,20 @@ const TOAST_DURATION = 4000
 
 export default function App() {
   const [users, setUsers] = useState([])
+  const [pagination, setPagination] = useState({ page: 1, per_page: 10, total: 0, total_pages: 1 })
   const [search, setSearch] = useState('')
+  const [sortBy, setSortBy] = useState('created_at')
+  const [sortOrder, setSortOrder] = useState('desc')
   const [editingUser, setEditingUser] = useState(null)
   const [viewingUserId, setViewingUserId] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [selectedUsers, setSelectedUsers] = useState(new Set())
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [bannerError, setBannerError] = useState('')
   const [apiStatus, setApiStatus] = useState('checking')
   const [toast, setToast] = useState(null)
+  const [isDarkMode, setIsDarkMode] = useState(false)
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type })
@@ -33,6 +40,15 @@ export default function App() {
     const timer = setTimeout(() => setToast(null), TOAST_DURATION)
     return () => clearTimeout(timer)
   }, [toast])
+
+  // Apply dark mode
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark-mode')
+    } else {
+      document.documentElement.classList.remove('dark-mode')
+    }
+  }, [isDarkMode])
 
   const checkApi = useCallback(async () => {
     try {
@@ -52,31 +68,27 @@ export default function App() {
     if (!online) {
       setBannerError('Cannot reach the API. Start the Flask backend on port 5000, then retry.')
       setUsers([])
+      setPagination({ page: 1, per_page: 10, total: 0, total_pages: 1 })
       setIsLoading(false)
       return
     }
     try {
-      const data = await api.getUsers()
-      setUsers(data)
+      const data = await api.getUsers(pagination.page, pagination.per_page, sortBy, sortOrder, search)
+      setUsers(data.data || [])
+      setPagination(data.pagination || { page: 1, per_page: 10, total: 0, total_pages: 1 })
     } catch (err) {
       setBannerError(err.message)
       setUsers([])
+      setPagination({ page: 1, per_page: 10, total: 0, total_pages: 1 })
     } finally {
       setIsLoading(false)
     }
-  }, [checkApi])
+  }, [checkApi, pagination.page, pagination.per_page, sortBy, sortOrder, search])
 
   useEffect(() => {
-    loadUsers()
+    const timer = setTimeout(() => loadUsers(), 300) // Debounce search
+    return () => clearTimeout(timer)
   }, [loadUsers])
-
-  const filteredUsers = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) return users
-    return users.filter((user) =>
-      [user.name, user.email, user.phone, user.role].join(' ').toLowerCase().includes(query),
-    )
-  }, [users, search])
 
   const scrollToForm = () => {
     document.getElementById('user-form-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -94,9 +106,11 @@ export default function App() {
         await api.createUser(formData)
         showToast(`User ${formData.name} created successfully.`)
       }
+      setPagination({ ...pagination, page: 1 })
       await loadUsers()
     } catch (err) {
-      throw err
+      setBannerError(err.message)
+      showToast(err.message, 'error')
     } finally {
       setIsSubmitting(false)
     }
@@ -107,11 +121,18 @@ export default function App() {
     setIsSubmitting(true)
     setBannerError('')
     try {
-      await api.deleteUser(deleteTarget.id)
+      if (deleteTarget.isMultiple) {
+        await api.deleteMultipleUsers(Array.from(selectedUsers))
+        showToast(`${selectedUsers.size} users were removed from the directory.`)
+        setSelectedUsers(new Set())
+      } else {
+        await api.deleteUser(deleteTarget.id)
+        showToast(`${deleteTarget.name} was removed from the directory.`)
+      }
       if (editingUser?.id === deleteTarget.id) setEditingUser(null)
       if (viewingUserId === deleteTarget.id) setViewingUserId(null)
-      showToast(`${deleteTarget.name} was removed from the directory.`)
       setDeleteTarget(null)
+      setPagination({ ...pagination, page: 1 })
       await loadUsers()
     } catch (err) {
       setBannerError(err.message)
@@ -121,9 +142,42 @@ export default function App() {
     }
   }
 
+  const handlePageChange = (newPage) => {
+    setPagination({ ...pagination, page: newPage })
+  }
+
+  const handleSortChange = (newSortBy, newSortOrder) => {
+    setSortBy(newSortBy)
+    setSortOrder(newSortOrder)
+    setPagination({ ...pagination, page: 1 })
+  }
+
+  const handleToggleUserSelection = (userId) => {
+    const newSelected = new Set(selectedUsers)
+    if (newSelected.has(userId)) {
+      newSelected.delete(userId)
+    } else {
+      newSelected.add(userId)
+    }
+    setSelectedUsers(newSelected)
+  }
+
+  const handleSelectAll = () => {
+    if (selectedUsers.size === users.length) {
+      setSelectedUsers(new Set())
+    } else {
+      setSelectedUsers(new Set(users.map(u => u.id)))
+    }
+  }
+
   return (
-    <div className="app">
-      <Navbar apiStatus={apiStatus} userCount={users.length} />
+    <div className={`app ${isDarkMode ? 'dark-mode' : ''}`}>
+      <Navbar
+        apiStatus={apiStatus}
+        userCount={pagination.total}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
+      />
 
       <main className="main">
         <div className="main__inner">
@@ -134,19 +188,30 @@ export default function App() {
                 Manage user profiles synced with your Flask API and SQLite database.
               </p>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setEditingUser(null)
-                scrollToForm()
-              }}
-            >
-              + New user
-            </button>
+            <div className="header-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => api.exportUsersAsCSV(users)}
+                disabled={users.length === 0}
+                title="Export all users as CSV"
+              >
+                ↓ Export CSV
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setEditingUser(null)
+                  scrollToForm()
+                }}
+              >
+                + New user
+              </button>
+            </div>
           </header>
 
-          <StatsBar users={users} isLoading={isLoading} />
+          <StatsBar users={users} total={pagination.total} isLoading={isLoading} />
 
           {bannerError && (
             <div className="banner banner-error" role="alert">
@@ -172,20 +237,74 @@ export default function App() {
               <SearchBar
                 value={search}
                 onChange={setSearch}
-                resultCount={filteredUsers.length}
-                totalCount={users.length}
+                resultCount={users.length}
+                totalCount={pagination.total}
               />
-              <UserList
-                users={filteredUsers}
-                onView={setViewingUserId}
-                onEdit={(user) => {
-                  setViewingUserId(null)
-                  setEditingUser(user)
-                  scrollToForm()
-                }}
-                onDelete={setDeleteTarget}
-                isLoading={isLoading}
-              />
+
+              <SortControls sortBy={sortBy} sortOrder={sortOrder} onSortChange={handleSortChange} />
+
+              {users.length === 0 && !isLoading && (
+                <div className="empty-state">
+                  <p className="empty-state__title">No users found</p>
+                  <p className="empty-state__message">
+                    {search ? 'Try adjusting your search criteria' : 'Create your first user to get started'}
+                  </p>
+                </div>
+              )}
+
+              {isLoading && (
+                <div className="loading-state">
+                  <div className="spinner"></div>
+                  <p>Loading users...</p>
+                </div>
+              )}
+
+              {users.length > 0 && (
+                <>
+                  <UserList
+                    users={users}
+                    selectedUsers={selectedUsers}
+                    onToggleSelection={handleToggleUserSelection}
+                    onSelectAll={handleSelectAll}
+                    onView={setViewingUserId}
+                    onEdit={(user) => {
+                      setViewingUserId(null)
+                      setEditingUser(user)
+                      scrollToForm()
+                    }}
+                    onDelete={(user) => {
+                      setDeleteTarget({ ...user, isMultiple: false })
+                    }}
+                    isLoading={isLoading}
+                  />
+
+                  {selectedUsers.size > 0 && (
+                    <div className="bulk-actions">
+                      <p>{selectedUsers.size} user(s) selected</p>
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        onClick={() => setDeleteTarget({ isMultiple: true })}
+                      >
+                        🗑️ Delete Selected
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => setSelectedUsers(new Set())}
+                      >
+                        Clear Selection
+                      </button>
+                    </div>
+                  )}
+
+                  <Pagination
+                    current={pagination.page}
+                    total={pagination.total_pages}
+                    onPageChange={handlePageChange}
+                  />
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -199,13 +318,15 @@ export default function App() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Delete user profile?"
+        title={deleteTarget?.isMultiple ? 'Delete selected users?' : 'Delete user profile?'}
         message={
           deleteTarget
-            ? `This will permanently remove ${deleteTarget.name} from the database. This action cannot be undone.`
+            ? deleteTarget.isMultiple
+              ? `This will permanently remove ${selectedUsers.size} users from the database. This action cannot be undone.`
+              : `This will permanently remove ${deleteTarget.name} from the database. This action cannot be undone.`
             : ''
         }
-        confirmLabel="Delete user"
+        confirmLabel="Delete"
         onConfirm={handleConfirmDelete}
         onCancel={() => !isSubmitting && setDeleteTarget(null)}
         isLoading={isSubmitting}

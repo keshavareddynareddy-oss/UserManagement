@@ -1,6 +1,6 @@
 import logo from '../assets/logo.png'
 
-export default function Navbar({ apiStatus, userCount }) {
+export default function Navbar({ apiStatus, userCount, isDarkMode, onToggleDarkMode }) {
   const statusLabel =
     apiStatus === 'online'
       ? 'API connected'
@@ -25,6 +25,15 @@ export default function Navbar({ apiStatus, userCount }) {
             <span className="status-pill__dot" />
             {statusLabel}
           </span>
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={onToggleDarkMode}
+            title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label="Toggle dark mode"
+          >
+            {isDarkMode ? '☀️' : '🌙'}
+          </button>
         </div>
       </div>
     </header>

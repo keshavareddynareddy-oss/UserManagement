@@ -921,3 +921,174 @@ tbody tr:hover {
     flex-direction: column;
   }
 }
+
+/* —— Dark Mode —— */
+.dark-mode {
+  --bg-surface: #1e293b;
+  --bg-muted: #0f172a;
+  --bg-sidebar: #1e293b;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-inverse: #f1f5f9;
+  --border: #334155;
+  --accent-soft: rgba(102, 126, 234, 0.15);
+}
+
+.dark-mode .navbar {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.dark-mode .card,
+.dark-mode .stat-card {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+.dark-mode tbody tr:hover {
+  background: rgba(102, 126, 234, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(102, 126, 234, 0.15);
+}
+
+.dark-mode .btn-secondary,
+.dark-mode .btn-ghost {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
+.dark-mode .btn-secondary:hover,
+.dark-mode .btn-ghost:hover {
+  background: #334155;
+}
+
+.dark-mode .field input,
+.dark-mode .field select,
+.dark-mode .search-bar input {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+.dark-mode .field input:focus,
+.dark-mode .field select:focus,
+.dark-mode .search-bar input:focus {
+  background: #1e293b;
+  border-color: #667eea;
+}
+
+.dark-mode thead {
+  background: #0f172a;
+}
+
+.dark-mode .empty-state__icon {
+  background: #0f172a;
+  color: #64748b;
+}
+
+.dark-mode .role-admin { background: #3e2723; color: #ffccbc; }
+.dark-mode .role-user { background: #1a237e; color: #81d4fa; }
+.dark-mode .role-manager { background: #4a2511; color: #ffe0b2; }
+
+/* —— Theme toggle button —— */
+.theme-toggle {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.4rem;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-toggle:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* —— Header actions —— */
+.header-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .header-actions {
+    width: 100%;
+  }
+
+  .header-actions .btn {
+    flex: 1;
+  }
+}
+
+/* —— Loading state —— */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 1rem;
+}
+
+.loading-state p {
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+/* —— Bulk actions —— */
+.bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.bulk-actions p {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+  flex: 1;
+}
+
+.bulk-actions .btn {
+  margin: 0;
+}
+
+/* —— Row selection —— */
+.row-selected {
+  background: rgba(102, 126, 234, 0.08) !important;
+}
+
+.dark-mode .row-selected {
+  background: rgba(102, 126, 234, 0.15) !important;
+}
+
+table input[type="checkbox"] {
+  cursor: pointer;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}

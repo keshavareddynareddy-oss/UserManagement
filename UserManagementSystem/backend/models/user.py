@@ -41,12 +41,58 @@ def row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def get_all_users() -> list[dict[str, Any]]:
+def get_all_users(
+    sort_by: str = "created_at",
+    sort_order: str = "desc",
+    page: int = 1,
+    per_page: int = 10,
+    search: str = "",
+) -> dict[str, Any]:
+    # Validate sort parameters
+    allowed_sort_columns = {"id", "name", "email", "phone", "role", "created_at", "updated_at"}
+    sort_by = sort_by if sort_by in allowed_sort_columns else "created_at"
+    sort_order = "ASC" if sort_order.lower() == "asc" else "DESC"
+    
+    # Ensure valid pagination
+    page = max(1, page)
+    per_page = max(1, min(100, per_page))  # Limit max items per page to 100
+    
+    # Build search query
+    search_term = f"%{search.strip()}%" if search else ""
+    where_clause = ""
+    params: list[Any] = []
+    
+    if search:
+        where_clause = "WHERE name LIKE ? OR email LIKE ? OR phone LIKE ? OR role LIKE ?"
+        params = [search_term, search_term, search_term, search_term]
+    
     with get_connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM users ORDER BY id DESC"
-        ).fetchall()
-    return [row_to_dict(r) for r in rows]
+        # Get total count
+        count_query = f"SELECT COUNT(*) as total FROM users {where_clause}"
+        total = conn.execute(count_query, params).fetchone()["total"]
+        
+        # Get paginated results
+        offset = (page - 1) * per_page
+        query = f"""
+            SELECT * FROM users
+            {where_clause}
+            ORDER BY {sort_by} {sort_order}
+            LIMIT ? OFFSET ?
+        """
+        rows = conn.execute(query, params + [per_page, offset]).fetchall()
+    
+    users = [row_to_dict(r) for r in rows]
+    total_pages = (total + per_page - 1) // per_page
+    
+    return {
+        "data": users,
+        "pagination": {
+            "page": page,
+            "per_page": per_page,
+            "total": total,
+            "total_pages": total_pages,
+        },
+    }
 
 
 def get_user_by_id(user_id: int) -> dict[str, Any] | None:

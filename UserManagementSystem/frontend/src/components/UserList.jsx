@@ -23,7 +23,16 @@ function SkeletonRows() {
   )
 }
 
-export default function UserList({ users, onView, onEdit, onDelete, isLoading }) {
+export default function UserList({
+  users,
+  selectedUsers = new Set(),
+  onToggleSelection,
+  onSelectAll,
+  onView,
+  onEdit,
+  onDelete,
+  isLoading,
+}) {
   if (isLoading) {
     return (
       <section className="user-list card card--elevated">
@@ -37,6 +46,7 @@ export default function UserList({ users, onView, onEdit, onDelete, isLoading })
           <table>
             <thead>
               <tr>
+                <th style={{ width: '40px' }}><input type="checkbox" disabled /></th>
                 <th>Member</th>
                 <th>Email</th>
                 <th>Phone</th>
@@ -54,31 +64,31 @@ export default function UserList({ users, onView, onEdit, onDelete, isLoading })
   }
 
   if (users.length === 0) {
-    return (
-      <section className="user-list card card--elevated">
-        <div className="empty-state">
-          <div className="empty-state__icon" aria-hidden="true">
-            ∅
-          </div>
-          <h3>No users match your search</h3>
-          <p>Adjust filters or create a new profile using the form.</p>
-        </div>
-      </section>
-    )
+    return null
   }
+
+  const allSelected = users.length > 0 && selectedUsers.size === users.length
 
   return (
     <section className="user-list card card--elevated">
       <div className="card__header">
         <div>
           <span className="card__eyebrow">Directory</span>
-          <h2>User profiles</h2>
+          <h2>User profiles ({users.length})</h2>
         </div>
       </div>
       <div className="table-wrapper">
         <table>
           <thead>
             <tr>
+              <th style={{ width: '40px' }}>
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={onSelectAll}
+                  title={allSelected ? 'Deselect all' : 'Select all'}
+                />
+              </th>
               <th>Member</th>
               <th>Email</th>
               <th>Phone</th>
@@ -88,7 +98,14 @@ export default function UserList({ users, onView, onEdit, onDelete, isLoading })
           </thead>
           <tbody>
             {users.map((user) => (
-              <tr key={user.id}>
+              <tr key={user.id} className={selectedUsers.has(user.id) ? 'row-selected' : ''}>
+                <td style={{ width: '40px' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedUsers.has(user.id)}
+                    onChange={() => onToggleSelection(user.id)}
+                  />
+                </td>
                 <td data-label="Member">
                   <div className="member-cell">
                     <span className="avatar" aria-hidden="true">
